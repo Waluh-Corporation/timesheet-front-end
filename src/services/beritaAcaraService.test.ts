@@ -3,6 +3,7 @@ import {
   getBeritaAcaraStatus,
   submitBeritaAcara,
   getPendingWitnessRequests,
+  getBeritaAcaraReview,
   revokeBeritaAcara,
   witnessAction,
 } from "./beritaAcaraService";
@@ -181,5 +182,91 @@ describe("beritaAcaraService integration tests", () => {
     expect(calledMethod).toBe("POST");
     expect(JSON.parse(calledBody)).toEqual({ action: "approve", notes: "Approved without notes" });
     expect(res.message).toBe("Berita Acara approved by witness");
+  });
+
+  it("getBeritaAcaraReview queries GET /api/v1/berita-acara/:id/review", async () => {
+    let calledUrl = "";
+
+    (globalThis as any).fetch = mock(async (url: string) => {
+      calledUrl = url;
+      return new Response(
+        JSON.stringify({
+          code: 200,
+          data: {
+            submission_id: "ba-review-123",
+            month: 9,
+            year: 2026,
+            status: "pending_witness",
+            preview_pdf_url: "/api/v1/berita-acara/ba-review-123/preview/pdf",
+            signing_challenge: "mock-signing-challenge-123",
+            allowed_credentials: [{ id: "cred-1", type: "public-key" }],
+            applicant: {
+              user_id: 101,
+              name: "Budi Santoso",
+              department: "IT",
+              employee_non_repudiation: true,
+            },
+            witness: {
+              user_id: 102,
+              name: "Dewi Sartika",
+              has_signature: true,
+              has_passkey: true,
+            },
+            incidents: [
+              {
+                date: "2026-09-15",
+                day: "Tuesday",
+                start_time: "08:30",
+                end_time: "17:30",
+                notes: "Forgot badge",
+              },
+            ],
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    });
+
+    const res = await getBeritaAcaraReview("ba-review-123");
+    expect(calledUrl).toContain("/api/v1/berita-acara/ba-review-123/review");
+    expect(res.submission_id).toBe("ba-review-123");
+    expect(res.applicant.name).toBe("Budi Santoso");
+    expect(res.preview_pdf_url).toBe("/api/v1/berita-acara/ba-review-123/preview/pdf");
+    expect(res.incidents.length).toBe(1);
+  });
+
+  it("witnessAction forwards WebAuthn assertion payload when provided", async () => {
+    let calledUrl = "";
+    let calledMethod = "";
+    let calledBody = "";
+
+    (globalThis as any).fetch = mock(async (url: string, opts: any) => {
+      calledUrl = url;
+      calledMethod = opts?.method || "GET";
+      calledBody = opts?.body || "";
+      return new Response(
+        JSON.stringify({
+          message: "Berita Acara endorsed with hardware passkey non-repudiation",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    });
+
+    const mockAssertion = {
+      credential_id: "cred-abc-123",
+      authenticator_data: "auth-data-base64",
+      client_data_json: "client-json-base64",
+      signature: "sig-base64",
+      user_handle: "user-handle-base64",
+    };
+
+    const res = await witnessAction("ba-review-123", "approve", undefined, mockAssertion);
+    expect(calledUrl).toContain("/api/v1/berita-acara/ba-review-123/witness-action");
+    expect(calledMethod).toBe("POST");
+    expect(JSON.parse(calledBody)).toEqual({
+      action: "approve",
+      assertion: mockAssertion,
+    });
+    expect(res.message).toBe("Berita Acara endorsed with hardware passkey non-repudiation");
   });
 });

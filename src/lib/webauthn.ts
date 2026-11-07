@@ -4,9 +4,15 @@
 // challenge/id fields on the way in and re-encode on the way out.
 
 import { api, setToken, setRefreshToken } from "./api";
-import type { User, WebAuthnOriginsResponse, LoginResponse } from "./types";
+import type {
+  User,
+  WebAuthnOriginsResponse,
+  LoginResponse,
+  WebAuthnAssertionPayload,
+  WebAuthnAllowedCredentialResponse,
+} from "./types";
 
-function bufToBase64url(buf: ArrayBuffer | null | undefined): string {
+export function bufToBase64url(buf: ArrayBuffer | null | undefined): string {
   if (!buf) return "";
   const bytes = new Uint8Array(buf);
   let binary = "";
@@ -20,7 +26,7 @@ function bufToBase64url(buf: ArrayBuffer | null | undefined): string {
     .replace(/=+$/, "");
 }
 
-function base64urlToBuf(value: string | ArrayBuffer | null | undefined): ArrayBuffer {
+export function base64urlToBuf(value: string | ArrayBuffer | null | undefined): ArrayBuffer {
   if (!value) return new ArrayBuffer(0);
   if (value instanceof ArrayBuffer) return value;
   if (typeof value !== "string") return new ArrayBuffer(0);
@@ -185,5 +191,64 @@ export async function loginWithPasskey(
 // fetchWebAuthnOrigins retrieves the W3C WebAuthn related origins document from backend
 export async function fetchWebAuthnOrigins(): Promise<WebAuthnOriginsResponse> {
   return api<WebAuthnOriginsResponse>("/.well-known/webauthn", { auth: false });
+}
+
+/**
+ * Prompts the user's authenticator (security key, Touch ID, Windows Hello, etc.)
+ * to sign a cryptographic challenge bound to the document for non-repudiation.
+ */
+export async function assertDocumentSigning(
+  challengeBase64Url: string,
+  allowedCredentials?: WebAuthnAllowedCredentialResponse[] | string[]
+): Promise<WebAuthnAssertionPayload> {
+  if (!passkeysSupported()) {
+    throw new Error("Passkeys/WebAuthn is not supported in this browser environment");
+  }
+
+  const allowCredentialsList: PublicKeyCredentialDescriptor[] = [];
+  if (Array.isArray(allowedCredentials) && allowedCredentials.length > 0) {
+    for (const cred of allowedCredentials) {
+      if (!cred) continue;
+      const credId = typeof cred === "string" ? cred : cred.id;
+      if (!credId) continue;
+
+      const transports =
+        typeof cred === "object" && Array.isArray(cred.transports)
+          ? (cred.transports as AuthenticatorTransport[])
+          : undefined;
+
+      allowCredentialsList.push({
+        id: base64urlToBuf(credId),
+        type: "public-key",
+        ...(transports && transports.length > 0 ? { transports } : {}),
+      });
+    }
+  }
+
+  const publicKey: PublicKeyCredentialRequestOptions = {
+    challenge: base64urlToBuf(challengeBase64Url),
+    userVerification: "preferred",
+    ...(allowCredentialsList.length > 0 ? { allowCredentials: allowCredentialsList } : {}),
+  };
+
+  const credential = (await navigator.credentials.get({
+    publicKey,
+  })) as PublicKeyCredential | null;
+
+  if (!credential) {
+    throw new Error("No passkey credential returned from authenticator");
+  }
+
+  const response = credential.response as AuthenticatorAssertionResponse;
+
+  return {
+    credential_id: credential.id,
+    authenticator_data: bufToBase64url(response.authenticatorData),
+    client_data_json: bufToBase64url(response.clientDataJSON),
+    signature: bufToBase64url(response.signature),
+    ...(response.userHandle && response.userHandle.byteLength > 0
+      ? { user_handle: bufToBase64url(response.userHandle) }
+      : {}),
+  };
 }
 

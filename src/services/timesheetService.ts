@@ -1,5 +1,10 @@
 import { api, apiWithMeta } from "@/lib/api";
-import type { TimesheetJobResponse, PaginatedResponse, TimesheetStatusResponse } from "@/lib/types";
+import type {
+  TimesheetJobResponse,
+  PaginatedResponse,
+  TimesheetStatusResponse,
+  GenerateTimesheetRequest,
+} from "@/lib/types";
 
 export interface TimesheetJobsQueryParams {
   page?: number;
@@ -12,11 +17,17 @@ export interface TimesheetJobsQueryParams {
  */
 export async function requestTimesheetGeneration(
   year: number,
-  month: number
+  month: number,
+  pdf?: boolean
 ): Promise<TimesheetJobResponse> {
+  const payload: GenerateTimesheetRequest = {
+    year,
+    month,
+    ...(pdf ? { pdf: true } : {}),
+  };
   return api<TimesheetJobResponse>("/api/v1/timesheet/generate", {
     method: "POST",
-    body: JSON.stringify({ year, month }),
+    body: JSON.stringify(payload),
   });
 }
 

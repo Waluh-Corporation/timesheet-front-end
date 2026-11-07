@@ -466,10 +466,13 @@ export interface TimesheetJobResponse {
   updated_at?: string;
 }
 
-export interface GenerateRequest {
+export interface GenerateTimesheetRequest {
   month: number;
   year: number;
+  pdf?: boolean;
 }
+
+export type GenerateRequest = GenerateTimesheetRequest;
 
 export interface HolidayDTO {
   date: string;
@@ -569,9 +572,81 @@ export interface SubmitBeritaAcaraRequest {
   witness_id?: number; // Optional: leave empty or omit if monthly witness is already designated
 }
 
+export interface WebAuthnAssertionPayload {
+  credential_id: string;
+  authenticator_data: string;
+  client_data_json: string;
+  signature: string;
+  user_handle?: string;
+}
+
+export interface WebAuthnAllowedCredentialResponse {
+  id: string;
+  type: string;
+  transports?: string[];
+}
+
 export interface WitnessActionRequest {
   action: "approve" | "reject";
   notes?: string;
+  assertion?: WebAuthnAssertionPayload;
+}
+
+export interface BeritaAcaraIncidentItemResponse {
+  date: string;
+  day: string;
+  start_time: string;
+  end_time: string;
+  notes: string;
+  activity_id?: number;
+  status?: string;
+  total_hours?: number;
+  activity?: string;
+}
+
+export interface BeritaAcaraApplicantResponse {
+  user_id: number;
+  name: string;
+  npp?: string;
+  department?: string;
+  signature_url?: string;
+  employee_non_repudiation?: boolean;
+  employee_signed_at?: string;
+}
+
+export interface BeritaAcaraReviewWitnessResponse {
+  user_id: number;
+  name: string;
+  witness_name?: string;
+  signature_url?: string;
+  has_signature: boolean;
+  has_passkey: boolean;
+  has_witness_passkey?: boolean;
+  review_history?: Array<{
+    action: string;
+    notes?: string;
+    created_at?: string;
+  }>;
+}
+
+export interface BeritaAcaraReviewResponse {
+  id?: string | number;
+  submission_id: string;
+  status: string;
+  month: number;
+  year: number;
+  notes?: string;
+  total_days?: number;
+  submitted_at?: string;
+  document_hash?: string;
+  preview_pdf_url: string;
+  signing_challenge: string;
+  allowed_credentials: WebAuthnAllowedCredentialResponse[];
+  applicant: BeritaAcaraApplicantResponse;
+  employee?: BeritaAcaraApplicantResponse;
+  witness: BeritaAcaraReviewWitnessResponse;
+  incidents: BeritaAcaraIncidentItemResponse[];
+  has_witness_passkey?: boolean;
 }
 
 export interface BeritaAcaraStatusResponse {

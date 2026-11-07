@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   IconShieldCheck,
@@ -10,6 +11,7 @@ import {
   IconUser,
   IconAlertCircle,
   IconRefresh,
+  IconEye,
 } from "@tabler/icons-react";
 import { PageHeader } from "@/components/tabler";
 import { useToast } from "@/components/Toast";
@@ -18,25 +20,36 @@ import {
   usePendingWitnessRequestsQuery,
   WITNESS_REQUESTS_KEY,
 } from "@/services/queries/useWitnessQueries";
+import { WitnessReviewModal } from "@/features/berita-acara/components/WitnessReviewModal";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
 
-export default function WitnessRequestsPage() {
+function WitnessRequestsContent() {
   const { notify } = useToast();
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
+  const reviewIdParam = searchParams.get("reviewId");
+
   const {
     data: requests = [],
     isLoading: loading,
     refetch,
-    isFetching,
   } = usePendingWitnessRequestsQuery();
 
   const [processingId, setProcessingId] = useState<string | number | null>(null);
   const [rejectingId, setRejectingId] = useState<string | number | null>(null);
   const [rejectNotes, setRejectNotes] = useState<Record<string | number, string>>({});
+  const [reviewSubmissionId, setReviewSubmissionId] = useState<string | number | null>(null);
+
+  // Automatically open review modal when deeplink query ?reviewId=... is present
+  useEffect(() => {
+    if (reviewIdParam) {
+      setReviewSubmissionId(reviewIdParam);
+    }
+  }, [reviewIdParam]);
 
   const loadRequests = async () => {
     await refetch();
@@ -183,11 +196,22 @@ export default function WitnessRequestsPage() {
                           )}
                         </div>
 
-                        {/* Action buttons */}
-                        <div className="d-flex align-items-center gap-2 align-self-start align-self-md-center">
+                        {/* Action buttons: Dedicated Review button + Quick Approve/Reject */}
+                        <div className="d-flex align-items-center gap-2 align-self-start align-self-md-center flex-wrap">
                           <button
                             type="button"
                             className="btn btn-primary btn-sm d-flex align-items-center gap-1"
+                            onClick={() => setReviewSubmissionId(req.id)}
+                            disabled={isProcessing}
+                            title="Open detailed review with PDF preview and dual signature verification"
+                          >
+                            <IconEye size={16} />
+                            <span>Review</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            className="btn btn-outline-success btn-sm d-flex align-items-center gap-1"
                             onClick={() => handleApprove(req.id)}
                             disabled={isProcessing}
                           >
@@ -256,6 +280,37 @@ export default function WitnessRequestsPage() {
           )}
         </div>
       </div>
+
+      {/* Interactive Review Modal */}
+      {reviewSubmissionId && (
+        <WitnessReviewModal
+          isOpen={Boolean(reviewSubmissionId)}
+          submissionId={reviewSubmissionId}
+          onClose={() => setReviewSubmissionId(null)}
+          onActionCompleted={async () => {
+            setReviewSubmissionId(null);
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: WITNESS_REQUESTS_KEY }),
+              queryClient.invalidateQueries({ queryKey: ["berita-acara-status"] }),
+            ]);
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+export default function WitnessRequestsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="d-flex flex-column align-items-center justify-content-center py-5 text-secondary">
+          <div className="spinner-border spinner-border-sm text-primary mb-2" role="status" />
+          <div className="small">Loading witness requests...</div>
+        </div>
+      }
+    >
+      <WitnessRequestsContent />
+    </Suspense>
   );
 }

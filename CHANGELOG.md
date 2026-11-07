@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Witness Review Modal & Instant PDF Preview**: Interactive `WitnessReviewModal` with attendance incident breakdown, dual signature preview card, and instant PDF preview iframe.
+- **Client-Side WebAuthn/Passkey Assertion**: Biometric document signing ceremony via assertDocumentSigning leveraging hardware-backed Passkeys with graceful fallback.
+- **Generate Timesheet PDF Option**: Checkbox in generate modal ([x] Include PDF documents (.pdf) in archive) sending `pdf: true` to receive unified ZIP archives.
+- **Witness Queue Deeplink Navigation**: Auto-opening review modal on /berita-acara/witness-requests via `?reviewId=...` query parameter.
+
 ---
 
 ## [0.10.0] - 2026-10-31

@@ -4,6 +4,8 @@ import type {
   SubmitBeritaAcaraRequest,
   WitnessActionRequest,
   WitnessRequestItem,
+  BeritaAcaraReviewResponse,
+  WebAuthnAssertionPayload,
 } from "@/lib/types";
 
 /**
@@ -48,6 +50,16 @@ export async function getPendingWitnessRequests(): Promise<WitnessRequestItem[]>
 }
 
 /**
+ * Retrieves full Berita Acara details for witness review including PDF preview URL,
+ * signing challenge, allowed credentials, applicant info, and incident rows.
+ */
+export async function getBeritaAcaraReview(
+  id: string | number
+): Promise<BeritaAcaraReviewResponse> {
+  return api<BeritaAcaraReviewResponse>(`/api/v1/berita-acara/${id}/review`);
+}
+
+/**
  * Revokes a pending or signed Berita Acara back to draft.
  */
 export async function revokeBeritaAcara(
@@ -60,15 +72,18 @@ export async function revokeBeritaAcara(
 
 /**
  * Allows the designated witness to sign/approve or reject with revision notes.
+ * When assertion is provided, cryptographic WebAuthn non-repudiation is established.
  */
 export async function witnessAction(
   id: string | number,
   action: "approve" | "reject",
-  notes?: string
+  notes?: string,
+  assertion?: WebAuthnAssertionPayload
 ): Promise<{ message: string; [key: string]: unknown }> {
   const payload: WitnessActionRequest = {
     action,
-    notes,
+    ...(notes ? { notes } : {}),
+    ...(assertion ? { assertion } : {}),
   };
   return api<{ message: string; [key: string]: unknown }>(`/api/v1/berita-acara/${id}/witness-action`, {
     method: "POST",

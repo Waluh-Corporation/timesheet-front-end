@@ -260,6 +260,11 @@ describe("useDashboardData hook (Feature)", () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
 
+    await act(async () => {
+      captured.setYear(2026);
+      captured.setMonth(10);
+    });
+
     // Test sign
     await act(async () => {
       await captured.handleSignTimesheet();

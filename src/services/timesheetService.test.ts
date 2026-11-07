@@ -42,6 +42,53 @@ describe("timesheetService integration tests", () => {
     expect(res.status).toBe("queued");
   });
 
+  it("requestTimesheetGeneration sends pdf: true in payload when requested", async () => {
+    let calledUrl = "";
+    let calledMethod = "";
+    let calledBody = "";
+
+    (globalThis as any).fetch = mock(async (url: string, opts: any) => {
+      calledUrl = url;
+      calledMethod = opts?.method || "GET";
+      calledBody = opts?.body || "";
+      return new Response(
+        JSON.stringify({
+          id: "job-uuid-pdf-123",
+          user_id: 1,
+          month: 9,
+          year: 2026,
+          status: "queued",
+          created_at: "2026-09-23T10:00:00Z",
+        }),
+        { status: 202, headers: { "Content-Type": "application/json" } }
+      );
+    });
+
+    const res = await requestTimesheetGeneration(2026, 9, true);
+    expect(calledUrl).toContain("/api/v1/timesheet/generate");
+    expect(calledMethod).toBe("POST");
+    expect(JSON.parse(calledBody)).toEqual({ year: 2026, month: 9, pdf: true });
+    expect(res.id).toBe("job-uuid-pdf-123");
+  });
+
+  it("requestTimesheetGeneration omits pdf when false or undefined", async () => {
+    let calledBody = "";
+
+    (globalThis as any).fetch = mock(async (_url: string, opts: any) => {
+      calledBody = opts?.body || "";
+      return new Response(
+        JSON.stringify({
+          id: "job-uuid-nopdf",
+          status: "queued",
+        }),
+        { status: 202, headers: { "Content-Type": "application/json" } }
+      );
+    });
+
+    await requestTimesheetGeneration(2026, 9, false);
+    expect(JSON.parse(calledBody)).toEqual({ year: 2026, month: 9 });
+  });
+
   it("getTimesheetJobs queries /api/v1/timesheet/jobs with query params", async () => {
     let calledUrl = "";
 

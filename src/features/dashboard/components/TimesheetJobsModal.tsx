@@ -43,6 +43,7 @@ export function TimesheetJobsModal({
   const [generating, setGenerating] = useState(false);
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [selectedMonth, setSelectedMonth] = useState(currentMonth);
+  const [includePdf, setIncludePdf] = useState(false);
 
   const pollTimerRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -79,7 +80,7 @@ export function TimesheetJobsModal({
     if (hasPendingJobs) {
       pollTimerRef.current = setInterval(() => {
         fetchJobs(false);
-      }, 3500);
+      }, 3000);
     } else if (pollTimerRef.current) {
       clearInterval(pollTimerRef.current);
     }
@@ -92,7 +93,7 @@ export function TimesheetJobsModal({
   const handleGenerate = async () => {
     setGenerating(true);
     try {
-      await requestTimesheetGeneration(selectedYear, selectedMonth);
+      await requestTimesheetGeneration(selectedYear, selectedMonth, includePdf);
       notify(
         `Timesheet generation job queued for ${MONTH_NAMES[selectedMonth - 1]} ${selectedYear} ⏳`,
         "success"
@@ -210,6 +211,19 @@ export function TimesheetJobsModal({
                     </option>
                   ))}
                 </select>
+              </div>
+              <div className="col-12 col-sm-auto d-flex align-items-center">
+                <label className="form-check form-check-inline m-0 cursor-pointer user-select-none">
+                  <input
+                    type="checkbox"
+                    className="form-check-input"
+                    checked={includePdf}
+                    onChange={(e) => setIncludePdf(e.target.checked)}
+                  />
+                  <span className="form-check-label small text-secondary">
+                    Include PDF documents (.pdf) in archive
+                  </span>
+                </label>
               </div>
               <div className="col-12 col-sm-auto ms-sm-auto">
                 <button
