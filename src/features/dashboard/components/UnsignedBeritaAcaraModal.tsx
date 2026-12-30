@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Modal } from "@/components/tabler";
 import {
   IconAlertTriangle,
@@ -12,6 +13,7 @@ import {
 } from "@tabler/icons-react";
 import type { DailyActivity, WitnessResponse, BeritaAcaraStatusResponse } from "@/lib/types";
 import { formatLocalDate } from "@/lib/date";
+import { fetchEligibleWitnesses } from "@/services/activityService";
 
 interface UnsignedBeritaAcaraModalProps {
   isOpen: boolean;
@@ -21,7 +23,7 @@ interface UnsignedBeritaAcaraModalProps {
   monthlyWitness?: WitnessResponse;
   unsignedActivities: DailyActivity[];
   beritaAcaraStatus?: BeritaAcaraStatusResponse | null;
-  onSubmitBeritaAcara?: () => Promise<void>;
+  onSubmitBeritaAcara?: (witnessId?: number) => Promise<void>;
   submittingBA?: boolean;
   onRevokeBeritaAcara?: () => Promise<void> | void;
   revokingBA?: boolean;
@@ -48,14 +50,35 @@ export function UnsignedBeritaAcaraModal({
   onOpenWitnessModal,
 }: Readonly<UnsignedBeritaAcaraModalProps>) {
   const monthLabel = MONTH_NAMES[month - 1] || `Month ${month}`;
-  const witnessName =
-    beritaAcaraStatus?.witness_name ||
-    monthlyWitness?.name ||
-    "Designated Witness";
-
   const isBaPending =
     beritaAcaraStatus?.status === "pending_witness" || beritaAcaraStatus?.status === "submitted";
   const isBaRejected = beritaAcaraStatus?.status === "rejected";
+
+  const [witnesses, setWitnesses] = useState<WitnessResponse[]>([]);
+  const [selectedWitnessId, setSelectedWitnessId] = useState<number | undefined>(
+    monthlyWitness?.id ?? beritaAcaraStatus?.suggested_witness?.id
+  );
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setSelectedWitnessId(monthlyWitness?.id ?? beritaAcaraStatus?.suggested_witness?.id);
+    if (!monthlyWitness && !isBaPending && onSubmitBeritaAcara) {
+      fetchEligibleWitnesses()
+        .then((data) => setWitnesses(data || []))
+        .catch(() => {});
+    }
+  }, [isOpen, monthlyWitness, isBaPending, beritaAcaraStatus?.suggested_witness?.id, onSubmitBeritaAcara]);
+
+  const effectiveWitnessId = monthlyWitness?.id ?? selectedWitnessId;
+  const selectedWitnessObj = witnesses.find((w) => w.id === selectedWitnessId);
+  const witnessName =
+    beritaAcaraStatus?.witness_name ||
+    monthlyWitness?.name ||
+    selectedWitnessObj?.name ||
+    (selectedWitnessId && beritaAcaraStatus?.suggested_witness?.id === selectedWitnessId
+      ? beritaAcaraStatus.suggested_witness.name
+      : undefined) ||
+    "Designated Witness";
 
   return (
     <Modal
@@ -91,10 +114,10 @@ export function UnsignedBeritaAcaraModal({
               <button
                 type="button"
                 onClick={async () => {
-                  await onSubmitBeritaAcara();
+                  await onSubmitBeritaAcara(effectiveWitnessId);
                   onClose();
                 }}
-                disabled={submittingBA || !monthlyWitness}
+                disabled={submittingBA || !effectiveWitnessId}
                 className="btn btn-primary d-inline-flex align-items-center gap-1"
               >
                 {submittingBA ? (
@@ -162,6 +185,33 @@ export function UnsignedBeritaAcaraModal({
             )}
           </div>
         </div>
+
+        {/* Inline witness selector when no witness is assigned yet */}
+        {!monthlyWitness && !isBaPending && onSubmitBeritaAcara && (
+          <div className="p-3 border rounded bg-body-tertiary">
+            <label htmlFor="unsigned-modal-witness-select" className="form-label fw-bold small mb-1">
+              Select Witness to Submit Immediately:
+            </label>
+            <select
+              id="unsigned-modal-witness-select"
+              className="form-select form-select-sm"
+              value={selectedWitnessId || ""}
+              onChange={(e) => setSelectedWitnessId(Number(e.target.value) || undefined)}
+            >
+              <option value="">— Select Witness —</option>
+              {witnesses.map((w) => (
+                <option key={w.id} value={w.id}>
+                  {w.name}
+                </option>
+              ))}
+            </select>
+            {beritaAcaraStatus?.suggested_witness?.id === selectedWitnessId && selectedWitnessId && (
+              <div className="form-text text-primary small">
+                Pre-selected from previous month ({beritaAcaraStatus?.suggested_witness?.name}).
+              </div>
+            )}
+          </div>
+        )}
 
         {/* List of affected attendance incident dates */}
         <div>

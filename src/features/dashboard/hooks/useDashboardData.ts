@@ -24,6 +24,7 @@ import {
 import {
   submitBeritaAcara,
   revokeBeritaAcara,
+  changeBeritaAcaraWitness,
 } from "@/services/beritaAcaraService";
 import {
   signTimesheet,
@@ -104,6 +105,7 @@ export function useDashboardData() {
   const [generating, setGenerating] = useState(false);
   const [submittingBA, setSubmittingBA] = useState(false);
   const [revokingBA, setRevokingBA] = useState(false);
+  const [changingWitness, setChangingWitness] = useState(false);
   const [signingTimesheet, setSigningTimesheet] = useState(false);
   const [revokingTimesheet, setRevokingTimesheet] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
@@ -193,6 +195,24 @@ export function useDashboardData() {
       notify(err.message || "Failed to cancel witness signature request", "error");
     } finally {
       setRevokingBA(false);
+    }
+  };
+
+  const handleChangeBeritaAcaraWitness = async (witnessId: number) => {
+    if (!beritaAcaraStatus?.id) return;
+    setChangingWitness(true);
+    try {
+      await changeBeritaAcaraWitness(beritaAcaraStatus.id, witnessId);
+      notify("Witness reassigned and notified! ✉️", "success");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.beritaAcaraStatus(year, month) }),
+        queryClient.invalidateQueries({ queryKey: DASHBOARD_QUERY_KEYS.monthlyActivities(year, month) }),
+        queryClient.invalidateQueries({ queryKey: ["activities"] }),
+      ]);
+    } catch (err: any) {
+      notify(err.message || "Failed to reassign witness", "error");
+    } finally {
+      setChangingWitness(false);
     }
   };
 
@@ -327,6 +347,8 @@ export function useDashboardData() {
     handleSubmitBeritaAcara,
     revokingBA,
     handleRevokeBeritaAcara,
+    changingWitness,
+    handleChangeBeritaAcaraWitness,
     timesheetStatus,
     signingTimesheet,
     handleSignTimesheet,

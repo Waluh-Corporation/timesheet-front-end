@@ -26,6 +26,8 @@ export default function DashboardView() {
     handleSubmitBeritaAcara,
     revokingBA,
     handleRevokeBeritaAcara,
+    changingWitness,
+    handleChangeBeritaAcaraWitness,
     timesheetStatus,
     signingTimesheet,
     handleSignTimesheet,
@@ -200,8 +202,10 @@ export default function DashboardView() {
         beritaAcaraStatus={beritaAcaraStatus}
         onRevokeBeritaAcara={handleRevokeBeritaAcara}
         revokingBA={revokingBA}
-        onSubmitBeritaAcara={() => handleSubmitBeritaAcara()}
+        onSubmitBeritaAcara={(witnessId) => handleSubmitBeritaAcara(witnessId)}
         submittingBA={submittingBA}
+        onChangeWitness={handleChangeBeritaAcaraWitness}
+        changingWitness={changingWitness}
         onWitnessUpdated={reload}
       />
 
@@ -220,7 +224,7 @@ export default function DashboardView() {
         monthlyWitness={monthlyWitness}
         unsignedActivities={unsignedActivities}
         beritaAcaraStatus={beritaAcaraStatus}
-        onSubmitBeritaAcara={() => handleSubmitBeritaAcara()}
+        onSubmitBeritaAcara={(witnessId) => handleSubmitBeritaAcara(witnessId)}
         submittingBA={submittingBA}
         onRevokeBeritaAcara={handleRevokeBeritaAcara}
         revokingBA={revokingBA}

@@ -59,6 +59,19 @@ export async function revokeBeritaAcara(
 }
 
 /**
+ * Reassigns a pending Berita Acara submission to another witness without revoking.
+ */
+export async function changeBeritaAcaraWitness(
+  id: string | number,
+  witness_id: number
+): Promise<BeritaAcaraStatusResponse> {
+  return api<BeritaAcaraStatusResponse>(`/api/v1/berita-acara/${id}/witness`, {
+    method: "PUT",
+    body: JSON.stringify({ witness_id }),
+  });
+}
+
+/**
  * Allows the designated witness to sign/approve or reject with revision notes.
  */
 export async function witnessAction(

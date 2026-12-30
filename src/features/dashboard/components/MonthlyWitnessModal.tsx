@@ -31,8 +31,10 @@ interface MonthlyWitnessModalProps {
   beritaAcaraStatus?: BeritaAcaraStatusResponse | null;
   onRevokeBeritaAcara?: () => Promise<void>;
   revokingBA?: boolean;
-  onSubmitBeritaAcara?: () => Promise<void>;
+  onSubmitBeritaAcara?: (witnessId?: number) => Promise<void>;
   submittingBA?: boolean;
+  onChangeWitness?: (witnessId: number) => Promise<void>;
+  changingWitness?: boolean;
 }
 
 const MONTH_NAMES = [
@@ -53,24 +55,27 @@ export function MonthlyWitnessModal({
   revokingBA,
   onSubmitBeritaAcara,
   submittingBA,
+  onChangeWitness,
+  changingWitness,
 }: Readonly<MonthlyWitnessModalProps>) {
   const { notify } = useToast();
   const [witnesses, setWitnesses] = useState<WitnessResponse[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const suggestedWitness = beritaAcaraStatus?.suggested_witness;
   const [selectedWitnessId, setSelectedWitnessId] = useState<number | undefined>(
-    currentWitness?.id
+    currentWitness?.id ?? suggestedWitness?.id
   );
 
   useEffect(() => {
     if (!isOpen) return;
-    setSelectedWitnessId(currentWitness?.id);
+    setSelectedWitnessId(currentWitness?.id ?? beritaAcaraStatus?.suggested_witness?.id);
     setLoading(true);
     fetchEligibleWitnesses()
       .then((data) => setWitnesses(data || []))
       .catch((err) => notify(err.message || "Failed to load witnesses list", "error"))
       .finally(() => setLoading(false));
-  }, [isOpen, currentWitness, notify]);
+  }, [isOpen, currentWitness, beritaAcaraStatus?.suggested_witness?.id, notify]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -103,6 +108,10 @@ export function MonthlyWitnessModal({
   const isBaPending =
     beritaAcaraStatus?.status === "pending_witness" || beritaAcaraStatus?.status === "submitted";
   const isBaRejected = beritaAcaraStatus?.status === "rejected";
+  const activeWitnessId = beritaAcaraStatus?.witness_id || currentWitness?.id;
+  const canReassignPending = Boolean(isBaPending && onChangeWitness);
+  const isWitnessSelectDisabled = isBaSigned || (isBaPending && !canReassignPending);
+  const isSuggestedDefault = !currentWitness && Boolean(suggestedWitness?.id);
 
   return (
     <Modal
@@ -120,19 +129,64 @@ export function MonthlyWitnessModal({
         </div>
       }
       footer={
-        <div className="d-flex justify-content-end gap-2 w-100">
+        <div className="d-flex justify-content-end gap-2 w-100 flex-wrap">
           <button type="button" onClick={onClose} className="btn btn-outline-secondary">
             Close
           </button>
-          <button
-            type="button"
-            onClick={handleSubmit}
-            disabled={saving || loading || !selectedWitnessId || isBaPending || isBaSigned}
-            className="btn btn-primary d-inline-flex align-items-center gap-1"
-          >
-            {saving && <IconLoader2 size={16} className="animate-spin me-1" />}
-            Save Monthly Witness
-          </button>
+          {canReassignPending ? (
+            <button
+              type="button"
+              onClick={async () => {
+                if (!selectedWitnessId || !onChangeWitness) return;
+                await onChangeWitness(selectedWitnessId);
+                onClose();
+              }}
+              disabled={
+                changingWitness ||
+                loading ||
+                !selectedWitnessId ||
+                selectedWitnessId === activeWitnessId
+              }
+              className="btn btn-primary d-inline-flex align-items-center gap-1"
+            >
+              {changingWitness && <IconLoader2 size={16} className="animate-spin me-1" />}
+              <span>Change Witness</span>
+            </button>
+          ) : (
+            <>
+              <button
+                type="button"
+                onClick={handleSubmit}
+                disabled={saving || submittingBA || loading || !selectedWitnessId || isBaPending || isBaSigned}
+                className="btn btn-outline-primary d-inline-flex align-items-center gap-1"
+              >
+                {saving && <IconLoader2 size={16} className="animate-spin me-1" />}
+                Save Monthly Witness
+              </button>
+              {beritaAcaraCount > 0 && !isBaPending && !isBaSigned && onSubmitBeritaAcara && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (!selectedWitnessId) {
+                      notify("Please select a witness first", "error");
+                      return;
+                    }
+                    await onSubmitBeritaAcara(selectedWitnessId);
+                    onClose();
+                  }}
+                  disabled={saving || submittingBA || loading || !selectedWitnessId}
+                  className="btn btn-primary d-inline-flex align-items-center gap-1"
+                >
+                  {submittingBA ? (
+                    <IconLoader2 size={16} className="animate-spin me-1" />
+                  ) : (
+                    <IconSend size={16} className="me-1" />
+                  )}
+                  <span>Save & Submit to Witness</span>
+                </button>
+              )}
+            </>
+          )}
         </div>
       }
     >
@@ -288,7 +342,7 @@ export function MonthlyWitnessModal({
               value={selectedWitnessId || ""}
               onChange={(e) => setSelectedWitnessId(Number(e.target.value))}
               required
-              disabled={isBaPending || isBaSigned}
+              disabled={isWitnessSelectDisabled}
             >
               <option value="">— Select Witness —</option>
               {witnesses.map((w) => (
@@ -298,10 +352,19 @@ export function MonthlyWitnessModal({
               ))}
             </select>
           )}
+          {isSuggestedDefault && selectedWitnessId === suggestedWitness?.id && (
+            <div className="form-text text-primary small">
+              Pre-selected from your previous month&apos;s witness ({suggestedWitness?.name}).
+            </div>
+          )}
           <div className="form-text text-secondary small">
-            {isBaPending || isBaSigned
-              ? "Witness is locked while submission is awaiting review or signed. Revoke signature first to change witness."
-              : `Designating a witness here will automatically assign this witness to all incident reports in ${monthLabel} ${year}.`}
+            {isBaSigned
+              ? "Witness is locked because incident reports are already signed. Revoke signature first to change witness."
+              : isBaPending && canReassignPending
+                ? "You can select a different witness and click Change Witness without cancelling the current submission."
+                : isBaPending
+                  ? "Witness is locked while submission is awaiting review. Revoke request first to change witness."
+                  : `Designating a witness here will automatically assign this witness to all incident reports in ${monthLabel} ${year}.`}
           </div>
         </div>
       </form>
