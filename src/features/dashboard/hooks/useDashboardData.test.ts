@@ -260,11 +260,15 @@ describe("useDashboardData hook (Feature)", () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
 
+    const now = new Date();
+    const expectedYear = now.getFullYear();
+    const expectedMonth = now.getMonth() + 1;
+
     // Test sign
     await act(async () => {
       await captured.handleSignTimesheet();
     });
-    expect(mockSignTimesheet).toHaveBeenCalledWith(2026, 10);
+    expect(mockSignTimesheet).toHaveBeenCalledWith(expectedYear, expectedMonth);
     expect(mockNotify).toHaveBeenCalledWith(
       "Timesheet signed successfully! Document and activity period are now locked. ✍️",
       "success"
@@ -274,7 +278,7 @@ describe("useDashboardData hook (Feature)", () => {
     await act(async () => {
       await captured.handleRevokeTimesheet();
     });
-    expect(mockRevokeTimesheet).toHaveBeenCalledWith(2026, 10);
+    expect(mockRevokeTimesheet).toHaveBeenCalledWith(expectedYear, expectedMonth);
     expect(mockNotify).toHaveBeenCalledWith(
       "Timesheet signature revoked. Activity period is unlocked. 🔄",
       "success"
