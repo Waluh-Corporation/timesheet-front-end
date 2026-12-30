@@ -96,10 +96,11 @@ export function ActivityDetailContent() {
               </div>
               <input
                 id="date"
-                className="form-control bg-body-tertiary"
-                value={form.date ? form.date.split("T")[0] : "-"}
-                readOnly
-                disabled
+                type="date"
+                className="form-control"
+                value={form.date ? form.date.split("T")[0] : ""}
+                onChange={(e) => set("date", e.target.value)}
+                required
               />
             </div>
 
