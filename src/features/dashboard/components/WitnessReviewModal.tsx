@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   IconShieldCheck,
   IconCheck,
@@ -8,12 +9,14 @@ import {
   IconLoader2,
   IconCalendar,
   IconUser,
-  IconFileCertificate,
   IconAlertCircle,
+  IconAlertTriangle,
 } from "@tabler/icons-react";
 import { Modal } from "@/components/tabler";
 import { useToast } from "@/components/Toast";
 import { witnessAction } from "@/services/beritaAcaraService";
+import { getUserSignature } from "@/services/signatureService";
+import { formatLocalDate } from "@/lib/date";
 import type { WitnessRequestItem } from "@/lib/types";
 
 interface WitnessReviewModalProps {
@@ -38,6 +41,22 @@ export function WitnessReviewModal({
   const [processingId, setProcessingId] = useState<string | number | null>(null);
   const [rejectingId, setRejectingId] = useState<string | number | null>(null);
   const [rejectNotes, setRejectNotes] = useState<Record<string | number, string>>({});
+  const [hasSignature, setHasSignature] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    getUserSignature()
+      .then((res) => {
+        if (!cancelled) setHasSignature(Boolean(res?.has_signature));
+      })
+      .catch(() => {
+        if (!cancelled) setHasSignature(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
 
   const handleApprove = async (id: string | number) => {
     setProcessingId(id);
@@ -110,6 +129,20 @@ export function WitnessReviewModal({
           </div>
         ) : (
           <>
+            {hasSignature === false && (
+              <div className="alert alert-warning py-2 px-3 small d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0" role="alert">
+                <div className="d-flex align-items-center gap-2">
+                  <IconAlertTriangle size={18} className="text-warning flex-shrink-0" />
+                  <span>
+                    Upload your profile signature before approving as a witness.
+                  </span>
+                </div>
+                <Link href="/profile" className="btn btn-sm btn-warning text-dark fw-semibold" onClick={onClose}>
+                  Upload Signature
+                </Link>
+              </div>
+            )}
+
             <div className="alert alert-info py-2 px-3 small d-flex align-items-center gap-2 mb-1">
               <IconAlertCircle size={18} className="text-info flex-shrink-0" />
               <span>
@@ -122,6 +155,8 @@ export function WitnessReviewModal({
                 const monthName = MONTH_NAMES[(item.month ?? 1) - 1] || `Month ${item.month}`;
                 const isProcessing = processingId === item.id;
                 const isRejecting = rejectingId === item.id;
+                const employeeName = item.employee_name || item.user_name || "Employee";
+                const submittedDate = item.submitted_at || item.employee_signed_at;
 
                 return (
                   <div key={item.id} className="list-group-item p-3">
@@ -129,7 +164,7 @@ export function WitnessReviewModal({
                       <div>
                         <div className="d-flex align-items-center gap-2">
                           <IconUser size={16} className="text-primary" />
-                          <span className="fw-bold fs-3 text-body">{item.user_name || "Employee"}</span>
+                          <span className="fw-bold fs-3 text-body">{employeeName}</span>
                         </div>
                         <div className="text-secondary small d-flex align-items-center gap-2 mt-1">
                           <IconCalendar size={14} />
@@ -138,7 +173,7 @@ export function WitnessReviewModal({
                           </span>
                           <span>•</span>
                           <span>
-                            Submitted: {item.submitted_at ? new Date(item.submitted_at).toLocaleDateString("en-US", { dateStyle: "medium" }) : "-"}
+                            Submitted: {submittedDate ? new Date(submittedDate).toLocaleDateString("en-US", { dateStyle: "medium" }) : "-"}
                           </span>
                         </div>
                       </div>
@@ -153,10 +188,39 @@ export function WitnessReviewModal({
                       </div>
                     )}
 
+                    {item.items && item.items.length > 0 && (
+                      <div className="table-responsive border rounded mb-3">
+                        <table className="table table-vcenter table-sm card-table mb-0">
+                          <thead>
+                            <tr>
+                              <th style={{ width: "24%" }}>Date</th>
+                              <th style={{ width: "20%" }}>Time</th>
+                              <th>Incident Reason</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {item.items.map((entry) => (
+                              <tr key={`${item.id}-${entry.date}`}>
+                                <td className="fw-semibold text-nowrap small">
+                                  {formatLocalDate(entry.date)}
+                                </td>
+                                <td className="text-secondary text-nowrap small">
+                                  {entry.start_time || "-"} – {entry.end_time || "-"}
+                                </td>
+                                <td className="small">
+                                  {entry.notes || "-"}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+
                     {isRejecting ? (
                       <div className="bg-danger-subtle p-3 rounded border border-danger-subtle mt-2">
                         <label className="form-label small fw-bold text-danger mb-1" htmlFor={`reject-notes-${item.id}`}>
-                          Reason / Revision Notes for {item.user_name || "Requester"}:
+                          Reason / Revision Notes for {employeeName}:
                         </label>
                         <textarea
                           id={`reject-notes-${item.id}`}
