@@ -12,7 +12,6 @@ concurrency:
 
 permissions:
   contents: write
-  pull-requests: write
 
 jobs:
   sync:
@@ -49,21 +48,11 @@ jobs:
             exit 0
           fi
 
-          echo "Code differences detected between main and development. Creating sync branch..."
-          SYNC_BRANCH="sync/main-to-development-${{ github.run_id }}"
-          git checkout -b "$SYNC_BRANCH"
-
+          echo "Code differences detected between main and development. Merging directly into development..."
           if ! git merge --no-edit origin/main -m "chore: sync main into development"; then
             echo "::error::Merge conflict encountered when syncing main into development. Manual resolution required."
             git merge --abort || true
             exit 1
           fi
 
-          git push origin "$SYNC_BRANCH"
-
-          echo "Opening Pull Request to sync changes into development..."
-          gh pr create \
-            --base development \
-            --head "$SYNC_BRANCH" \
-            --title "chore: sync main into development" \
-            --body "Automated Pull Request to sync changes from \`main\` into \`development\` following repository branch protection rules."
+          git push origin HEAD:development
