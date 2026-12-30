@@ -4,6 +4,7 @@ import {
   submitBeritaAcara,
   getPendingWitnessRequests,
   revokeBeritaAcara,
+  changeBeritaAcaraWitness,
   witnessAction,
 } from "./beritaAcaraService";
 
@@ -181,5 +182,27 @@ describe("beritaAcaraService integration tests", () => {
     expect(calledMethod).toBe("POST");
     expect(JSON.parse(calledBody)).toEqual({ action: "approve", notes: "Approved without notes" });
     expect(res.message).toBe("Berita Acara approved by witness");
+  });
+
+  it("changeBeritaAcaraWitness sends PUT to /api/v1/berita-acara/:id/witness", async () => {
+    let calledUrl = "";
+    let calledMethod = "";
+    let calledBody = "";
+
+    (globalThis as any).fetch = mock(async (url: string, opts: any) => {
+      calledUrl = url;
+      calledMethod = opts?.method || "GET";
+      calledBody = opts?.body || "";
+      return new Response(
+        JSON.stringify({ id: "sub-123", witness_id: 9, witness_name: "New Witness" }),
+        { status: 200, headers: { "Content-Type": "application/json" } }
+      );
+    });
+
+    const res = await changeBeritaAcaraWitness("sub-123", 9);
+    expect(calledUrl).toContain("/api/v1/berita-acara/sub-123/witness");
+    expect(calledMethod).toBe("PUT");
+    expect(JSON.parse(calledBody)).toEqual({ witness_id: 9 });
+    expect(res.witness_id).toBe(9);
   });
 });

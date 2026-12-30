@@ -593,6 +593,7 @@ export interface BeritaAcaraStatusResponse {
   verification_token?: string;
   document_hash?: string;
   verification_url?: string;
+  suggested_witness?: WitnessResponse;
   total_days?: number;
   created_at?: string;
   updated_at?: string;

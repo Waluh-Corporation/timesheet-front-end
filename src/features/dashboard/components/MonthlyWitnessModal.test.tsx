@@ -208,4 +208,69 @@ describe("MonthlyWitnessModal Component", () => {
 
     expect(onSubmitBeritaAcara).toHaveBeenCalledTimes(1);
   });
+
+  it("supports Save & Submit to Witness with pre-selected suggested_witness and Change Witness while pending", async () => {
+    const onSubmitBeritaAcara = mock(async () => {});
+    const onChangeWitness = mock(async () => {});
+
+    // 1. Draft state with suggested_witness
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(
+        <MonthlyWitnessModal
+          isOpen={true}
+          onClose={() => {}}
+          year={2026}
+          month={12}
+          beritaAcaraCount={2}
+          beritaAcaraStatus={{
+            year: 2026,
+            month: 12,
+            status: "draft",
+            suggested_witness: { id: 10, name: "Maman Resing" },
+          }}
+          onSubmitBeritaAcara={onSubmitBeritaAcara}
+          onWitnessUpdated={() => {}}
+        />
+      );
+    });
+
+    expect(document.body.textContent).toContain("Save & Submit to Witness");
+    expect(document.body.textContent).toContain("Pre-selected from your previous month");
+
+    const saveAndSubmitBtn = Array.from(document.body.querySelectorAll("button")).find((b) =>
+      b.textContent?.includes("Save & Submit to Witness")
+    );
+    expect(saveAndSubmitBtn).toBeDefined();
+
+    await act(async () => {
+      saveAndSubmitBtn?.click();
+    });
+    expect(onSubmitBeritaAcara).toHaveBeenCalledWith(10);
+
+    // 2. Pending state allows Change Witness without revoking
+    await act(async () => {
+      root?.render(
+        <MonthlyWitnessModal
+          isOpen={true}
+          onClose={() => {}}
+          year={2026}
+          month={12}
+          beritaAcaraCount={2}
+          beritaAcaraStatus={{
+            id: "ba-pending-1",
+            year: 2026,
+            month: 12,
+            witness_id: 10,
+            witness_name: "Maman Resing",
+            status: "pending_witness",
+          }}
+          onChangeWitness={onChangeWitness}
+          onWitnessUpdated={() => {}}
+        />
+      );
+    });
+
+    expect(document.body.textContent).toContain("Change Witness");
+  });
 });
