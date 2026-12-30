@@ -18,6 +18,12 @@ mock.module("@/services/beritaAcaraService", () => ({
   witnessAction: mockWitnessAction,
 }));
 
+// Mock getUserSignature from signatureService
+const mockGetUserSignature = mock(async () => ({ has_signature: true }));
+mock.module("@/services/signatureService", () => ({
+  getUserSignature: mockGetUserSignature,
+}));
+
 describe("WitnessReviewModal Component", () => {
   let container: HTMLDivElement;
   let root: Root | null = null;
@@ -27,6 +33,8 @@ describe("WitnessReviewModal Component", () => {
     document.body.appendChild(container);
     mockNotify.mockClear();
     mockWitnessAction.mockClear();
+    mockGetUserSignature.mockReset();
+    mockGetUserSignature.mockResolvedValue({ has_signature: true });
   });
 
   afterEach(async () => {
@@ -113,6 +121,45 @@ describe("WitnessReviewModal Component", () => {
     });
 
     expect(mockWitnessAction).toHaveBeenCalledWith("req-1", "approve");
+  });
+
+  it("renders Berita Acara activity items and missing-signature warning", async () => {
+    mockGetUserSignature.mockResolvedValue({ has_signature: false });
+    const sampleRequests: WitnessRequestItem[] = [
+      {
+        id: "req-2",
+        user_id: 11,
+        employee_name: "Siti Rahma",
+        month: 12,
+        year: 2026,
+        status: "pending_witness",
+        employee_signed_at: "2026-12-28T09:00:00Z",
+        items: [
+          {
+            date: "2026-12-15",
+            start_time: "08:00",
+            end_time: "17:00",
+            notes: "Onsite client deployment",
+          },
+        ],
+      },
+    ];
+
+    root = createRoot(container);
+    await act(async () => {
+      root?.render(
+        <WitnessReviewModal
+          isOpen={true}
+          onClose={() => {}}
+          requests={sampleRequests}
+          onActionCompleted={() => {}}
+        />
+      );
+    });
+
+    expect(document.body.innerHTML).toContain("Siti Rahma");
+    expect(document.body.innerHTML).toContain("Onsite client deployment");
+    expect(document.body.innerHTML).toContain("Upload Signature");
   });
 });
 

@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   IconShieldCheck,
@@ -9,11 +10,14 @@ import {
   IconCalendar,
   IconUser,
   IconAlertCircle,
+  IconAlertTriangle,
   IconRefresh,
 } from "@tabler/icons-react";
 import { PageHeader } from "@/components/tabler";
 import { useToast } from "@/components/Toast";
 import { witnessAction } from "@/services/beritaAcaraService";
+import { getUserSignature } from "@/services/signatureService";
+import { formatLocalDate } from "@/lib/date";
 import {
   usePendingWitnessRequestsQuery,
   WITNESS_REQUESTS_KEY,
@@ -37,6 +41,21 @@ export default function WitnessRequestsPage() {
   const [processingId, setProcessingId] = useState<string | number | null>(null);
   const [rejectingId, setRejectingId] = useState<string | number | null>(null);
   const [rejectNotes, setRejectNotes] = useState<Record<string | number, string>>({});
+  const [hasSignature, setHasSignature] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getUserSignature()
+      .then((res) => {
+        if (!cancelled) setHasSignature(Boolean(res?.has_signature));
+      })
+      .catch(() => {
+        if (!cancelled) setHasSignature(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const loadRequests = async () => {
     await refetch();
@@ -138,6 +157,20 @@ export default function WitnessRequestsPage() {
             </div>
           ) : (
             <div className="d-flex flex-column gap-3">
+              {hasSignature === false && (
+                <div className="alert alert-warning py-2 px-3 small d-flex flex-wrap align-items-center justify-content-between gap-2 mb-0" role="alert">
+                  <div className="d-flex align-items-center gap-2">
+                    <IconAlertTriangle size={20} className="text-warning flex-shrink-0" />
+                    <span>
+                      You have not uploaded a profile signature yet. Please upload one before approving requests as a witness.
+                    </span>
+                  </div>
+                  <Link href="/profile" className="btn btn-sm btn-warning text-dark fw-semibold">
+                    Upload Signature
+                  </Link>
+                </div>
+              )}
+
               <div className="alert alert-info py-2 px-3 small d-flex align-items-center gap-2 mb-0">
                 <IconAlertCircle size={20} className="text-info flex-shrink-0" />
                 <span>
@@ -150,7 +183,8 @@ export default function WitnessRequestsPage() {
                   const isProcessing = processingId === req.id;
                   const isRejecting = rejectingId === req.id;
                   const monthName = MONTH_NAMES[(req.month || 1) - 1] || req.month;
-                  const employeeName = req.user_name || req.user?.name || `Employee #${req.user_id}`;
+                  const employeeName = req.employee_name || req.user_name || req.user?.name || `Employee #${req.user_id}`;
+                  const submittedDate = req.submitted_at || req.employee_signed_at;
 
                   return (
                     <div key={req.id} className="list-group-item p-3">
@@ -167,9 +201,9 @@ export default function WitnessRequestsPage() {
                                   <IconCalendar size={14} />
                                   Period: <strong>{monthName} {req.year}</strong>
                                 </span>
-                                {req.submitted_at && (
+                                {submittedDate && (
                                   <span>
-                                    • Submitted: {new Date(req.submitted_at).toLocaleDateString("en-US", { dateStyle: "medium" })}
+                                    • Submitted: {new Date(submittedDate).toLocaleDateString("en-US", { dateStyle: "medium" })}
                                   </span>
                                 )}
                               </div>
@@ -208,6 +242,35 @@ export default function WitnessRequestsPage() {
                           </button>
                         </div>
                       </div>
+
+                      {req.items && req.items.length > 0 && (
+                        <div className="table-responsive border rounded mt-3">
+                          <table className="table table-vcenter table-sm card-table mb-0">
+                            <thead>
+                              <tr>
+                                <th style={{ width: "22%" }}>Date</th>
+                                <th style={{ width: "18%" }}>Time</th>
+                                <th>Incident Reason</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {req.items.map((entry) => (
+                                <tr key={`${req.id}-${entry.date}`}>
+                                  <td className="fw-semibold text-nowrap small">
+                                    {formatLocalDate(entry.date)}
+                                  </td>
+                                  <td className="text-secondary text-nowrap small">
+                                    {entry.start_time || "-"} – {entry.end_time || "-"}
+                                  </td>
+                                  <td className="small">
+                                    {entry.notes || "-"}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
 
                       {/* Rejection input form */}
                       {isRejecting && (

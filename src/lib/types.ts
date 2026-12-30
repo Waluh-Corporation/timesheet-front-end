@@ -598,17 +598,27 @@ export interface BeritaAcaraStatusResponse {
   updated_at?: string;
 }
 
+export interface BeritaAcaraActivityItem {
+  date: string;
+  start_time?: string;
+  end_time?: string;
+  notes?: string;
+}
+
 export interface WitnessRequestItem {
   id: string | number;
   user_id: number;
   user?: User;
   user_name?: string;
+  employee_name?: string;
   month: number;
   year: number;
   status: string;
-  submitted_at: string;
+  submitted_at?: string;
+  employee_signed_at?: string;
   activities_count?: number;
   notes?: string;
+  items?: BeritaAcaraActivityItem[];
 }
 
 export interface DocVerificationResponse {
